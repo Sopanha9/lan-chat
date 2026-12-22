@@ -27,6 +27,9 @@ fn main() -> io::Result<()> {
 }
 
 fn run_menu() -> io::Result<()> {
+
+    const BANNER: &str = include_str!("banner3.txt");
+    println!("{BANNER}");
     println!("Lan-Chat v{}", env!("CARGO_PKG_VERSION"));
     println!("Lan-Chat is a simple LAN chat application written in Rust.");
 
