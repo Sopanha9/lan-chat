@@ -2,6 +2,11 @@ use clap::{Parser, Subcommand};
 use std::io::{self, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
+mod discovery;
+mod chat;
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -33,6 +38,16 @@ fn run_menu() -> io::Result<()> {
     println!("Lan-Chat v{}", env!("CARGO_PKG_VERSION"));
     println!("Lan-Chat is a simple LAN chat application written in Rust.");
 
+    let peers: discovery::PeerList = Arc::new(Mutex::new(HashMap::new()));
+
+    let Some(name_input) = prompt("Enter your display name: ")? else {
+        return Ok(());
+    };
+    let my_name = name_input.trim().to_string();
+
+    discovery::start(my_name ,8000, Arc::clone(&peers));
+
+
     loop {
         println!("\n1. Connect to friend");
         println!("2. Create group");
@@ -44,12 +59,17 @@ fn run_menu() -> io::Result<()> {
 
         match choice.trim() {
             "1" => {
-                let Some(address) =
-                    prompt("Enter the receiver's IP and port (e.g. 192.168.1.10:8000): ")?
-                else {
-                    break;
-                };
-                connect_to_friend(address.trim());
+                let list = peers.lock().unwrap();
+                if list.is_empty() {
+                    println!("No friends found yet. Wait 2 seconds and try again.")
+                }else {
+                    print!("\nAvailable Friends:");
+                    for (addr, name) in list.iter() {
+                        print!("- {name} ({addr})");
+                    }
+                }
+
+
             }
             "2" => println!("Group creation is not implemented yet."),
             "3" => println!("Joining a group is not implemented yet."),
@@ -67,6 +87,7 @@ fn run_menu() -> io::Result<()> {
 fn prompt(message: &str) -> io::Result<Option<String>> {
     print!("{message}");
     io::stdout().flush()?;
+
 
     let mut input = String::new();
     let bytes_read = io::stdin().read_line(&mut input)?;
